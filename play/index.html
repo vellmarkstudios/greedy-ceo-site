@@ -5750,6 +5750,7 @@
     <!-- Feedback & rating: caminos hacia el dev y Play Store -->
     <button class="modal-btn" id="emailFeedbackBtn" style="margin:0 0 6px 0;font-size:11px">📧 <span id="emailFeedbackLabel">EMAIL FEEDBACK</span></button>
     <button class="modal-btn" id="rateAppBtn" style="margin:0 0 8px 0;font-size:11px">⭐ <span id="rateAppLabel">RATE ON PLAY STORE</span></button>
+    <button class="modal-btn" id="adPrivacyBtn" style="display:none;margin:0 0 8px 0;font-size:11px">🛡️ <span id="adPrivacyLabel">AD PRIVACY OPTIONS</span></button>
     <div style="display:flex;gap:6px;margin:0 0 8px 0">
       <button class="modal-btn" id="privacyPolicyBtn" style="margin:0;flex:1;font-size:10px">🔒 <span data-i18n="privacyBtn">PRIVACY</span></button>
       <button class="modal-btn" id="termsBtn" style="margin:0;flex:1;font-size:10px">📜 <span data-i18n="termsBtn">TERMS</span></button>
@@ -6507,6 +6508,57 @@
     p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'net-timeout' })), ms)),
   ]);
   const isDenied = (e) => !!e && e.code === 'permission-denied';
+
+  // ===== MÉTRICAS: jugadores por día (anónimo, para el dashboard) =====
+  // Una vez al día por dispositivo suma +1 en stats_daily/{fecha UTC}: "active" y, si aplica,
+  // "new" (primer día), "d1" (empezó ayer) o "d7" (empezó hace 7 días), más el mismo campo
+  // con la plataforma. No guarda nada del jugador. No cuenta localhost/previews.
+  const STATS_KEY = 'gceo_stats_v1';
+  const statsDay = (off) => new Date(Date.now() + off * 864e5).toISOString().slice(0, 10);
+  function statsPlatform() {
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return 'android';
+    const p = window.GREEDY_PLATFORM;
+    if (p === 'crazygames' || p === 'poki') return p;
+    const h = String(location.hostname || '').toLowerCase();
+    if (/(^|\.)itch\.(io|zone)$/.test(h) || /^https?:\/\/[^/]*itch\.io\//.test(document.referrer || '')) return 'itch';
+    if (/(^|\.)greedyceo\.com$/.test(h)) return 'web';
+    return null;
+  }
+  let statsBusy = false;
+  async function pingDailyStats() {
+    if (statsBusy || document.hidden) return;
+    const plat = statsPlatform();
+    if (!plat) return;
+    const today = statsDay(0);
+    let rec = null;
+    try { rec = JSON.parse(lsGet(STATS_KEY) || 'null'); } catch (e) {}
+    if (rec && rec.last === today) return;
+    statsBusy = true;
+    try {
+      if (!rec) {
+        // Sin registro: jugador nuevo, salvo que ya tenga partida de antes (actualizó la app).
+        let pt = 0;
+        try { if (typeof state !== 'undefined' && state) pt = Number(state.playTime) || 0; } catch (e) {}
+        rec = { first: pt > 600 ? '' : today, last: '' };
+        lsSet(STATS_KEY, JSON.stringify(rec));
+      }
+      const f = { active: increment(1) };
+      f['active_' + plat] = increment(1);
+      const kind = rec.first === today ? 'new' : rec.first === statsDay(-1) ? 'd1' : rec.first === statsDay(-7) ? 'd7' : '';
+      if (kind) { f[kind] = increment(1); f[kind + '_' + plat] = increment(1); }
+      const user = await waitForUser(10000);
+      if (!user) return;
+      await timed(setDoc(doc(db, 'stats_daily', today), f, { merge: true }));
+      rec.last = today;
+      lsSet(STATS_KEY, JSON.stringify(rec));
+    } catch (e) {
+      if (!isDenied(e)) console.warn('[stats]', e && (e.code || e.message));
+      else { rec && (rec.last = today); lsSet(STATS_KEY, JSON.stringify(rec)); } // reglas viejas: no reintentar hoy
+    } finally { statsBusy = false; }
+  }
+  // A los 30 s de juego (que sea una visita real) y cada 10 min (por si cambia el día).
+  setTimeout(pingDailyStats, 30000);
+  setInterval(pingDailyStats, 600000);
 
   // ¿Están publicadas las reglas nuevas? rulesProbe/v2 se puede leer con las nuevas y está
   // denegado con las viejas (y nadie lo puede crear). Con las viejas no se aplica nada de esto
@@ -18571,8 +18623,8 @@ async function consumeAttack(attackDocId) {
 // Versión actual de la aplicación. Incrementar manualmente con cada release.
 // v1.0 = 100 (primera release pública)
 // Formato: para v1.0.x usamos 100, 101...; para v1.1.x usamos 110, 111...
-const APP_VERSION = 153;
-const APP_VERSION_DISPLAY = '1.3.23'; // versión mostrada al usuario — mantener igual a versionName de build.gradle
+const APP_VERSION = 154;
+const APP_VERSION_DISPLAY = '1.3.24'; // versión mostrada al usuario — mantener igual a versionName de build.gradle
 
 // Cache local del config remoto. Se refresca al iniciar la app y cada hora.
 let remoteConfig = {
@@ -32109,10 +32161,47 @@ init();
       let rewardCallback = null;
       let rewardGranted = false;
 
-      await AdMob.initialize({
-        testingDevices: [],
-        initializeForTesting: false, // false = ads reales en producción
-      });
+      // Consentimiento (UMP, exigido por Google en Europa/Reino Unido) y edad: primero la pregunta de edad del
+      // juego; menores de 13 = público infantil (sin anuncios personalizados, contenido apto para todos).
+      // No bloquea el arranque: si todavía no hay consentimiento, el anuncio dice "no disponible".
+      let admobReady = false;
+      let admobCanAds = false;
+      const applyConsentInfo = (info) => {
+        admobCanAds = !!(info && info.canRequestAds !== false);
+        const need = !!(info && info.privacyOptionsRequirementStatus === 'REQUIRED');
+        const b = document.getElementById('adPrivacyBtn');
+        if (b) b.style.display = need ? '' : 'none';
+        const l = document.getElementById('adPrivacyLabel');
+        if (l) l.textContent = currentLang === 'es' ? 'OPCIONES DE PRIVACIDAD DE ANUNCIOS' : 'AD PRIVACY OPTIONS';
+      };
+      (async () => {
+        try {
+          await new Promise((res) => {
+            if (state.ageGateDone) return res();
+            const iv = setInterval(() => { if (state.ageGateDone) { clearInterval(iv); res(); } }, 1000);
+          });
+          const minor = state.isMinor === true;
+          let info = null;
+          try {
+            info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: minor });
+            if (info && info.status === 'REQUIRED' && info.isConsentFormAvailable) info = await AdMob.showConsentForm();
+          } catch (e) { console.warn('[AdMob] consent', e); }
+          applyConsentInfo(info || { canRequestAds: true });
+          await AdMob.initialize({
+            testingDevices: [],
+            initializeForTesting: false, // false = ads reales en producción
+            tagForChildDirectedTreatment: minor,
+            tagForUnderAgeOfConsent: minor,
+            maxAdContentRating: minor ? 'General' : 'Teen', // PEGI 12
+          });
+          admobReady = true;
+        } catch (e) { console.warn('[AdMob] init failed:', e); }
+      })();
+      const privBtn = document.getElementById('adPrivacyBtn');
+      if (privBtn) privBtn.onclick = async () => {
+        try { await AdMob.showPrivacyOptionsForm(); } catch (e) { console.warn('[AdMob] privacy form', e); }
+        try { applyConsentInfo(await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: state.isMinor === true })); } catch (e) {}
+      };
 
       const notifyAdUnavailable = () => {
         try { if (typeof toast === 'function') toast(currentLang === 'es' ? 'Anuncio no disponible, intenta en un momento' : 'Ad not available, try again in a moment', 'warn'); } catch (e) {}
@@ -32143,6 +32232,7 @@ init();
 
       window.GreedyAds = {
         async showRewarded(cb) {
+          if (!admobReady || !admobCanAds) { notifyAdUnavailable(); return; } // sin SDK listo o sin consentimiento
           rewardCallback = cb;
           rewardGranted = false;
           try {
@@ -32156,7 +32246,7 @@ init();
           }
         }
       };
-      console.log('[AdMob] initialized (test mode)');
+      console.log('[AdMob] listo (consentimiento + anuncio con premio)');
     }
   } catch (e) {
     console.warn('[AdMob] init failed:', e);
