@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Greedy CEO</title>
+<!-- Greedy CEO abierto en otra pestaña: esta deja de jugar (compartían el guardado). Ver platform.js. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b14; color: #f5f5f5; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; height: 100%; padding: 24px; box-sizing: border-box; text-align: center; }
+  h1 { margin: 0; font-size: 22px; color: #ffd700; letter-spacing: 1px; }
+  p { margin: 0; max-width: 340px; line-height: 1.5; opacity: 0.85; }
+  button { background: #ffd700; color: #111; border: 0; border-radius: 10px; padding: 14px 28px; font-size: 16px; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>💼 GREEDY CEO</h1>
+  <p id="msg">The game is open in another tab. Your progress is saved there.</p>
+  <button id="play" type="button">PLAY HERE</button>
+</div>
+<script>
+(function () {
+  var es = false;
+  try {
+    var lang = localStorage.getItem('gceo_lang');
+    es = lang ? lang === 'es' : String(navigator.language || '').toLowerCase().indexOf('es') === 0;
+  } catch (e) {}
+  if (es) {
+    document.documentElement.lang = 'es';
+    document.getElementById('msg').textContent = 'El juego está abierto en otra pestaña. Tu progreso se guarda allí.';
+    document.getElementById('play').textContent = 'JUGAR AQUÍ';
+  }
+  document.getElementById('play').onclick = function () {
+    var url = 'index.html';
+    try {
+      var saved = sessionStorage.getItem('gceo_return_url') || '';
+      if (saved.indexOf(location.origin + '/') === 0) url = saved; // solo la página del juego (mismo origen)
+    } catch (e) {}
+    location.replace(url);
+  };
+})();
+</script>
+</body>
+</html>

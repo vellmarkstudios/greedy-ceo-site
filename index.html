@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy CEO — Pixel-art idle tycoon</title>
+<meta name="description" content="Greedy CEO is a free pixel-art idle tycoon. Tap, invest, hire managers and grow your HQ from a concrete rooftop to a cosmic tower. Play in your browser or download for Android.">
+<meta property="og:title" content="Greedy CEO — Pixel-art idle tycoon">
+<meta property="og:description" content="Build a billion-dollar empire. Play free in your browser or on Android.">
+<meta property="og:image" content="assets/img/hero.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0b0f22">
+<link rel="icon" type="image/png" href="assets/img/icon-512.png">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+  :root {
+    --bg: #070a17;
+    --bg2: #0e1430;
+    --panel: #121a3a;
+    --line: #2a3566;
+    --gold: #fbbf24;
+    --gold-dk: #b7791f;
+    --green: #22c55e;
+    --text: #e8ecff;
+    --muted: #a3acd6;
+    --red: #ef4444;
+    --pixel: 'Press Start 2P', monospace;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.6; }
+  a { color: var(--gold); }
+  img { max-width: 100%; height: auto; display: block; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  /* Navegación */
+  header.nav { position: sticky; top: 0; z-index: 20; background: rgba(7, 10, 23, 0.86); backdrop-filter: blur(8px); border-bottom: 2px solid var(--line); }
+  header.nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 16px; }
+  .brand { font-family: var(--pixel); font-size: 14px; color: var(--gold); text-decoration: none; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 6px; }
+  nav.links { display: flex; gap: 18px; align-items: center; }
+  nav.links a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; }
+  nav.links a:hover { color: var(--text); }
+  .lang { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 5px 9px; font-size: 12px; cursor: pointer; font-weight: 700; }
+
+  /* Portada */
+  .hero { position: relative; overflow: hidden; border-bottom: 3px solid var(--gold-dk); }
+  .hero video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.32; filter: saturate(1.1); }
+  .hero::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 40%, rgba(251, 191, 36, 0.10), transparent 60%), linear-gradient(180deg, rgba(7, 10, 23, 0.2) 0%, rgba(7, 10, 23, 0.9) 100%); }
+  .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding-top: 64px; padding-bottom: 72px; }
+  .hero h1 { font-family: var(--pixel); font-size: clamp(28px, 4.4vw, 50px); line-height: 1.25; margin: 0 0 18px; color: var(--gold); text-shadow: 0 4px 0 #7a4a0c, 0 0 24px rgba(251, 191, 36, 0.35); }
+  .hero p.lead { font-size: 19px; color: var(--text); margin: 0 0 28px; max-width: 520px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 20px; border-radius: 10px; font-weight: 800; text-decoration: none; font-size: 16px; border: 2px solid transparent; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.primary { background: linear-gradient(180deg, #fde047, #f59e0b); color: #3a2103; box-shadow: 0 6px 0 #9a5b07, 0 10px 28px rgba(245, 158, 11, 0.35); }
+  .btn.android { background: linear-gradient(180deg, #34d399, #16a34a); color: #052e16; box-shadow: 0 6px 0 #14532d, 0 10px 28px rgba(34, 197, 94, 0.3); }
+  .btn.ghost { background: rgba(255, 255, 255, 0.04); color: var(--text); border-color: var(--line); }
+  .btn small { display: block; font-size: 11px; font-weight: 600; opacity: 0.8; }
+  .btn svg { width: 22px; height: 22px; flex: none; }
+  .hero .shot { border-radius: 14px; border: 3px solid var(--gold-dk); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 6px rgba(251, 191, 36, 0.08); }
+  .badges { display: flex; gap: 18px; margin-top: 22px; color: var(--muted); font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+  .badges span::before { content: '✔ '; color: var(--green); }
+
+  section { padding: 72px 0; }
+  h2 { font-family: var(--pixel); font-size: clamp(18px, 2.4vw, 26px); color: var(--gold); margin: 0 0 12px; line-height: 1.4; }
+  .sub { color: var(--muted); margin: 0 0 34px; max-width: 680px; }
+
+  /* Características */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: linear-gradient(180deg, var(--panel), var(--bg2)); border: 2px solid var(--line); border-radius: 14px; padding: 22px; }
+  .card .ic { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: rgba(251, 191, 36, 0.12); border: 1px solid var(--gold-dk); margin-bottom: 14px; }
+  .card .ic svg { width: 26px; height: 26px; image-rendering: pixelated; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .hq img { border-radius: 14px; border: 2px solid var(--line); }
+  .gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .gallery img { border-radius: 12px; border: 2px solid var(--line); }
+  .pcshot { margin-top: 18px; border-radius: 12px; border: 2px solid var(--line); }
+
+  .cross { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: center; }
+  .plat { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .plat a, .plat div { display: block; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 2px solid var(--line); color: var(--text); text-decoration: none; font-weight: 700; }
+  .plat .soon { color: var(--muted); font-weight: 600; }
+  .plat .soon em { display: block; font-size: 12px; font-style: normal; color: var(--gold); }
+
+  ol.steps { padding-left: 20px; color: var(--muted); }
+  ol.steps li { margin-bottom: 8px; }
+  details { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; }
+  details summary { cursor: pointer; font-weight: 700; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  footer { border-top: 2px solid var(--line); padding: 30px 0 40px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer a { color: var(--muted); margin-right: 16px; }
+
+  @media (max-width: 860px) {
+    nav.links a.hide-sm { display: none; }
+    .hero .wrap, .cross { grid-template-columns: 1fr; }
+    .features { grid-template-columns: 1fr 1fr; }
+    .gallery { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 520px) {
+    .features { grid-template-columns: 1fr; }
+    .btn { width: 100%; justify-content: center; }
+    .brand span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .hero video { display: none; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/img/icon-512.png" alt=""><span>GREEDY CEO</span></a>
+    <nav class="links">
+      <a href="play/" data-i18n="navPlay">Play</a>
+      <a href="#download" data-i18n="navDownload">Download</a>
+      <a class="hide-sm" href="#features" data-i18n="navFeatures">Features</a>
+      <a class="hide-sm" href="#faq">FAQ</a>
+      <button class="lang" id="langBtn" type="button" aria-label="Language">ES</button>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-label="Greedy CEO">
+    <video src="assets/img/trailer.mp4" autoplay muted loop playsinline aria-hidden="true"></video>
+    <div class="wrap">
+      <div>
+        <h1>GREEDY<br>CEO</h1>
+        <p class="lead" data-i18n="lead">Build a billion-dollar empire from an empty wallet. Tap, invest, hire managers and watch your headquarters grow into a cosmic tower.</p>
+        <div class="cta" id="download">
+          <a class="btn primary" href="play/">
+            <svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="3" y="2" width="2" height="8" fill="#3a2103"/><rect x="5" y="3" width="2" height="6" fill="#3a2103"/><rect x="7" y="4" width="2" height="4" fill="#3a2103"/><rect x="9" y="5" width="1" height="2" fill="#3a2103"/></svg>
+            <span><span data-i18n="ctaPlay">Play free now</span><small data-i18n="ctaPlaySub">In your browser · PC & mobile</small></span>
+          </a>
+          <a class="btn android" id="apkBtn" href="https://github.com/vellmarkstudios/greedy-ceo-site/releases/latest/download/greedy-ceo.apk">
+            <svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="3" y="4" width="6" height="5" fill="#052e16"/><rect x="4" y="2" width="4" height="2" fill="#052e16"/><rect x="2" y="5" width="1" height="3" fill="#052e16"/><rect x="9" y="5" width="1" height="3" fill="#052e16"/><rect x="4" y="9" width="1" height="2" fill="#052e16"/><rect x="7" y="9" width="1" height="2" fill="#052e16"/><rect x="5" y="3" width="1" height="1" fill="#34d399"/><rect x="7" y="3" width="1" height="1" fill="#34d399"/></svg>
+            <span><span data-i18n="ctaApk">Download for Android</span><small data-i18n="ctaApkSub">APK · free</small></span>
+          </a>
+          <a class="btn ghost" href="https://vellmark-studios.itch.io/greedy-ceo" target="_blank" rel="noopener">itch.io</a>
+        </div>
+        <div class="badges"><span data-i18n="b1">Free to play</span><span data-i18n="b2">No login needed</span><span data-i18n="b3">Same save on every device</span></div>
+      </div>
+      <img class="shot" src="assets/img/hero.jpg" alt="Greedy CEO cover art" width="1600" height="900">
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2 data-i18n="featTitle">Greed is good</h2>
+      <p class="sub" data-i18n="featSub">An idle tycoon that keeps surprising you: easy to start, hard to put down.</p>
+      <div class="features">
+        <div class="card"><div class="ic"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="2" y="3" width="8" height="7" fill="#8b5a2b"/><rect x="3" y="2" width="6" height="1" fill="#22c55e"/><rect x="8" y="6" width="2" height="2" fill="#fde047"/></svg></div><h3 data-i18n="f1t">36 businesses</h3><p data-i18n="f1d">From a wallet and a lemonade stand to banks, oil and interstellar empires.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="4" fill="#f5c09a"/><rect x="3" y="5" width="6" height="6" fill="#8b5cf6"/><rect x="5" y="5" width="2" height="4" fill="#fff"/></svg></div><h3 data-i18n="f2t">Managers work for you</h3><p data-i18n="f2d">Automate everything and keep earning even while you are away.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="9" fill="#e2b543"/><rect x="5" y="0" width="2" height="2" fill="#fff0b0"/><rect x="2" y="7" width="2" height="4" fill="#64748b"/><rect x="8" y="5" width="2" height="6" fill="#64748b"/></svg></div><h3 data-i18n="f3t">Your HQ evolves</h3><p data-i18n="f3d">13 levels: concrete rooftop, brick, glass, golden palace, neon megatower, cosmic tower.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="1" y="5" width="10" height="2" fill="#ef4444"/><rect x="5" y="1" width="2" height="10" fill="#ef4444"/><rect x="4" y="4" width="4" height="4" fill="#fde047"/></svg></div><h3 data-i18n="f4t">PvP & thieves</h3><p data-i18n="f4d">Defend your HQ, spy on rival CEOs and attack their empires.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="1" y="3" width="4" height="8" fill="#22c55e"/><rect x="7" y="3" width="4" height="8" fill="#3b82f6"/><rect x="2" y="0" width="2" height="3" fill="#f5c09a"/><rect x="8" y="0" width="2" height="3" fill="#f5c09a"/></svg></div><h3 data-i18n="f5t">Mega-Corps</h3><p data-i18n="f5d">Team up with players worldwide and climb the global ranking.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="5" y="0" width="2" height="12" fill="#fde047"/><rect x="0" y="5" width="12" height="2" fill="#fde047"/><rect x="4" y="4" width="4" height="4" fill="#fff"/></svg></div><h3 data-i18n="f6t">Dilemmas & prestige</h3><p data-i18n="f6d">Greedy choices change your karma. Prestige for permanent bonuses.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hq" style="background: var(--bg2);">
+    <div class="wrap">
+      <h2 data-i18n="hqTitle">Watch your headquarters grow</h2>
+      <p class="sub" data-i18n="hqSub">Every level makes your HQ and your city more epic.</p>
+      <img src="assets/img/hq-levels.jpg" alt="The 13 headquarters levels" loading="lazy">
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2 data-i18n="shotsTitle">Screenshots</h2>
+      <div class="gallery">
+        <img src="assets/img/shot-1.jpg" alt="" loading="lazy">
+        <img src="assets/img/shot-2.jpg" alt="" loading="lazy">
+        <img src="assets/img/shot-3.jpg" alt="" loading="lazy">
+        <img src="assets/img/shot-4.jpg" alt="" loading="lazy">
+      </div>
+      <img class="pcshot" src="assets/img/pc.jpg" alt="Greedy CEO on PC" loading="lazy">
+    </div>
+  </section>
+
+  <section style="background: var(--bg2);">
+    <div class="wrap cross">
+      <div>
+        <h2 data-i18n="crossTitle">One empire, every device</h2>
+        <p class="sub" data-i18n="crossSub">Every version shares the same world: the same ranking, chat, Mega-Corps and PvP. Move your save between phone and PC with your Backup Code (Settings → Backup Code).</p>
+      </div>
+      <div class="plat">
+        <a href="play/" data-i18n="pWeb">Web (this site)</a>
+        <a href="https://github.com/vellmarkstudios/greedy-ceo-site/releases/latest/download/greedy-ceo.apk" data-i18n="pApk">Android APK</a>
+        <a href="https://vellmark-studios.itch.io/greedy-ceo" target="_blank" rel="noopener">itch.io</a>
+        <div class="soon">Google Play<em data-i18n="soon">Coming soon</em></div>
+        <div class="soon">CrazyGames<em data-i18n="soon2">In review</em></div>
+        <div class="soon">Steam<em data-i18n="soon3">Planned</em></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2 data-i18n="apkTitle">How to install the APK</h2>
+      <ol class="steps">
+        <li data-i18n="s1">Tap "Download for Android" on your phone.</li>
+        <li data-i18n="s2">Open the downloaded file. If Android asks, allow installing apps from your browser.</li>
+        <li data-i18n="s3">Tap Install and play. Your progress saves automatically.</li>
+      </ol>
+      <details><summary data-i18n="q1">Is it free?</summary><p data-i18n="a1">Yes. Greedy CEO is free to play on every platform.</p></details>
+      <details><summary data-i18n="q2">Can I use the same save on PC and phone?</summary><p data-i18n="a2">Yes. Open Settings → Backup Code on one device and paste it on the other.</p></details>
+      <details><summary data-i18n="q3">Is the APK safe?</summary><p data-i18n="a3">It is the official build signed by Google Play for Vellmark Studios, the same one testers get from the Play Store.</p></details>
+      <details><summary data-i18n="q4">Do I need an account?</summary><p data-i18n="a4">No. You can play right away. Your progress is saved on your device and in the cloud.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 Vellmark Studios · <a href="mailto:vellmarkstudios@gmail.com">vellmarkstudios@gmail.com</a></div>
+    <div>
+      <a href="https://vellmarkstudios.github.io/greedy-ceo-legal/privacy" target="_blank" rel="noopener" data-i18n="privacy">Privacy Policy</a>
+      <a href="https://vellmarkstudios.github.io/greedy-ceo-legal/terms" target="_blank" rel="noopener" data-i18n="terms">Terms of Service</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Español / inglés según el navegador (se puede cambiar con el botón; se recuerda).
+  var ES = {
+    navPlay: 'Jugar', navDownload: 'Descargar', navFeatures: 'Características',
+    lead: 'Construye un imperio millonario desde una cartera vacía. Toca, invierte, contrata gerentes y mira tu sede convertirse en una torre cósmica.',
+    ctaPlay: 'Jugar gratis ahora', ctaPlaySub: 'En tu navegador · PC y celular',
+    ctaApk: 'Descargar para Android', ctaApkSub: 'APK · gratis',
+    b1: 'Gratis', b2: 'Sin registrarte', b3: 'La misma partida en todos tus dispositivos',
+    featTitle: 'La codicia es buena', featSub: 'Un idle tycoon que no deja de sorprender: fácil de empezar, difícil de soltar.',
+    f1t: '36 negocios', f1d: 'De una cartera y un puesto de limonada a bancos, petróleo e imperios interestelares.',
+    f2t: 'Gerentes que trabajan por ti', f2d: 'Automatiza todo y sigue ganando aunque no estés jugando.',
+    f3t: 'Tu sede evoluciona', f3d: '13 niveles: azotea de concreto, ladrillo, vidrio, palacio de oro, megatorre neón y torre cósmica.',
+    f4t: 'PvP y ladrones', f4d: 'Defiende tu sede, espía a otros CEO y ataca sus imperios.',
+    f5t: 'Mega-Corps', f5d: 'Únete a jugadores de todo el mundo y sube en el ranking global.',
+    f6t: 'Dilemas y prestigio', f6d: 'Las decisiones codiciosas cambian tu karma. Haz prestigio para ganar bonos permanentes.',
+    hqTitle: 'Mira crecer tu sede', hqSub: 'Cada nivel hace tu sede y tu ciudad más épicas.',
+    shotsTitle: 'Capturas',
+    crossTitle: 'Un imperio, todos tus dispositivos',
+    crossSub: 'Todas las versiones comparten el mismo mundo: el mismo ranking, chat, Mega-Corps y PvP. Pasa tu partida del celular a la PC con tu Backup Code (Ajustes → Backup Code).',
+    pWeb: 'Web (este sitio)', pApk: 'APK para Android', soon: 'Muy pronto', soon2: 'En revisión', soon3: 'Planeado',
+    apkTitle: 'Cómo instalar el APK',
+    s1: 'Toca "Descargar para Android" desde tu celular.',
+    s2: 'Abre el archivo descargado. Si Android lo pide, permite instalar apps desde tu navegador.',
+    s3: 'Toca Instalar y a jugar. Tu progreso se guarda solo.',
+    q1: '¿Es gratis?', a1: 'Sí. Greedy CEO es gratis en todas las plataformas.',
+    q2: '¿Puedo usar la misma partida en la PC y el celular?', a2: 'Sí. Abre Ajustes → Backup Code en un dispositivo y pégalo en el otro.',
+    q3: '¿El APK es seguro?', a3: 'Es la versión oficial firmada por Google Play para Vellmark Studios, la misma que reciben los testers desde la Play Store.',
+    q4: '¿Necesito una cuenta?', a4: 'No. Puedes jugar enseguida. Tu progreso se guarda en tu dispositivo y en la nube.',
+    privacy: 'Política de privacidad', terms: 'Términos del servicio'
+  };
+  var EN = {};
+  document.querySelectorAll('[data-i18n]').forEach(function (el) { EN[el.getAttribute('data-i18n')] = el.textContent; });
+  function apply(lang) {
+    var dict = lang === 'es' ? ES : EN;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n');
+      if (dict[k]) el.textContent = dict[k];
+    });
+    document.documentElement.lang = lang;
+    document.getElementById('langBtn').textContent = lang === 'es' ? 'EN' : 'ES';
+  }
+  var saved = null;
+  try { saved = localStorage.getItem('gceo_site_lang'); } catch (e) {}
+  var cur = saved || ((navigator.language || 'en').toLowerCase().indexOf('es') === 0 ? 'es' : 'en');
+  apply(cur);
+  document.getElementById('langBtn').addEventListener('click', function () {
+    cur = cur === 'es' ? 'en' : 'es';
+    try { localStorage.setItem('gceo_site_lang', cur); } catch (e) {}
+    apply(cur);
+  });
+</script>
+</body>
+</html>
