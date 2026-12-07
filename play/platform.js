@@ -1497,18 +1497,23 @@
         if (!section || !section.parentNode) return;
         const box = document.createElement('div');
         box.className = 'modal-section';
-        box.innerHTML = '<button class="modal-btn" id="supportGameBtn" style="margin:0;font-size:11px"></button>' +
+        box.innerHTML = '<button class="modal-btn" id="installAppBtn" style="margin:0 0 8px 0;font-size:11px"></button>' +
+          '<button class="modal-btn" id="supportGameBtn" style="margin:0;font-size:11px"></button>' +
           '<div id="supportGameHint" style="font-size:9px;opacity:0.6;text-align:center;margin-top:4px;line-height:1.4"></div>';
         section.parentNode.insertBefore(box, section.nextSibling);
         const btn = box.querySelector('#supportGameBtn');
         const hint = box.querySelector('#supportGameHint');
         const label = () => {
+          box.querySelector('#installAppBtn').textContent = es() ? '📲 INSTALAR LA APP DE ANDROID' : '📲 GET THE ANDROID APP';
           btn.textContent = es() ? '☕ APOYA EL JUEGO' : '☕ SUPPORT THE GAME';
           hint.textContent = es() ? 'Greedy CEO es gratis y lo hace una sola persona. Cualquier aporte ayuda a que siga creciendo.'
             : 'Greedy CEO is free and made by one person. Any tip helps keep it growing.';
         };
         label();
         btn.onclick = () => window.open('https://vellmark-studios.itch.io/greedy-ceo/donate', '_blank', 'noopener');
+        // Instalar la app de Android (en greedyceo.com quien ya jugó entra directo al juego y no ve la portada).
+        const inst = box.querySelector('#installAppBtn');
+        inst.onclick = () => window.open('https://greedyceo.com/?home#download', '_blank', 'noopener');
         const sb = document.getElementById('settingsBtn');
         if (sb) sb.addEventListener('click', () => setTimeout(label, 60));
       });
