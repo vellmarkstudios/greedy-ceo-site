@@ -1289,6 +1289,48 @@
       }), 30000);
     }
 
+    // 3e) greedyceo.com: Google en un toque (One Tap). Si el jugador ya vinculó Google en otro sitio
+    //     (itch.io, Android), aquí lo reconoce y carga su partida; las siguientes veces entra solo (auto_select).
+    //     Solo en la página principal (no dentro de un iframe): itch.io no le da ese permiso a los juegos.
+    if (NAME === 'web' && window.top === window && /(^|.)greedyceo.com$/.test(location.hostname)) {
+      const ONE_TAP_CLIENT = '1094072273710-6mgqmmjon9sp81pnsm5q643albc04uih.apps.googleusercontent.com';
+      let oneTapTried = false;
+      const oneTapTimer = setInterval(() => safe(() => {
+        if (oneTapTried) { clearInterval(oneTapTimer); return; }
+        if (typeof state === 'undefined' || !state || !state.ageGateDone) return;
+        if (!window.firebaseReady || !window.firebaseAuth || !window.firebaseAuthFns) return;
+        if (isSocialBlockedByAge() || (typeof isGoogleLinked === 'function' && isGoogleLinked())) { oneTapTried = true; return; }
+        // Otra ventana abierta (que no sea la bienvenida): esperar.
+        const open = document.querySelector('.modal-bg.show');
+        if (open && open.id !== 'welcomeBackModal') return;
+        oneTapTried = true;
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.onload = () => safe(() => {
+          google.accounts.id.initialize({
+            client_id: ONE_TAP_CLIENT,
+            auto_select: true,
+            cancel_on_tap_outside: false,
+            use_fedcm_for_prompt: true,
+            itp_support: true,
+            callback: async (resp) => {
+              try {
+                const fns = window.firebaseAuthFns;
+                const res = await fns.signInWithCredential(window.firebaseAuth, fns.GoogleAuthProvider.credential(resp.credential));
+                window._gceoPresetGoogleCred = { email: res.user.email, uid: res.user.uid, displayName: res.user.displayName };
+                const wb = document.getElementById('welcomeBackModal');
+                if (wb) wb.classList.remove('show');
+                if (typeof linkGoogleAccount === 'function') linkGoogleAccount();
+              } catch (e) { console.warn('[oneTap]', e && (e.code || e.message)); }
+            },
+          });
+          google.accounts.id.prompt();
+        });
+        document.head.appendChild(s);
+      }), 1500);
+    }
+
     wrapGlobal('showNickModal', (orig) => function (suggestion, isChange, onDone) {
       if (!isChange && GreedyPlatform.cachedUsername) {
         suggestion = sanitizeNick(GreedyPlatform.cachedUsername) || suggestion;

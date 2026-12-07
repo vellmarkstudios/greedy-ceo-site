@@ -8618,10 +8618,10 @@ const TRANSLATIONS = {
 };
 
 // Detectar idioma del navegador (default: en)
-// Idioma elegido por el jugador (guardado); si nunca eligió, el del dispositivo.
+// Idioma elegido por el jugador (guardado); si nunca eligió, inglés.
 let currentLang = (function () {
   try { const saved = localStorage.getItem('gceo_lang'); if (saved === 'es' || saved === 'en') return saved; } catch (e) {}
-  return (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
+  return 'en';
 })();
 
 function t(key, vars = {}) {
@@ -15090,7 +15090,7 @@ async function restoreSaveFromBackupCode(code) {
     });
     return false;
   }
-  const ok = await customConfirm(isEs
+  const ok = (typeof gceoIsFreshSave === 'function' && gceoIsFreshSave()) ? true : await customConfirm(isEs
     ? `¿Reemplazar tu progreso actual con la partida:\n\n${pid}\n\nEsto NO se puede deshacer.`
     : `Replace your current progress with the save:\n\n${pid}\n\nThis CANNOT be undone.`, {
     title: '🔑 ' + (isEs ? 'RESTAURAR' : 'RESTORE'),
@@ -16689,6 +16689,8 @@ function isGoogleLinked() {
 // Cuando empaquetes con Capacitor + @capacitor-firebase/authentication,
 // reemplaza esta función con la versión real (ver comentario abajo).
 async function signInWithGoogleMock() {
+  // Ya entró con Google en un toque (One Tap en greedyceo.com): usar esa cuenta.
+  if (window._gceoPresetGoogleCred) { const c = window._gceoPresetGoogleCred; window._gceoPresetGoogleCred = null; return c; }
   // Si Firebase Auth está disponible, hacer Sign-In real con Google.
   if (window.firebaseAuth && window.firebaseAuthFns) {
     const { googleProvider, signInWithPopup, GoogleAuthProvider } = window.firebaseAuthFns;
@@ -16845,7 +16847,7 @@ async function linkGoogleAccount() {
         const msg = currentLang === 'es'
           ? `Esta cuenta de Google ya tiene una partida guardada (${cred.email}).\n\n¿Quieres CARGAR esa partida y reemplazar la actual? (Tu progreso actual se perderá)`
           : `This Google account already has a saved game (${cred.email}).\n\nLoad it and replace your current progress? (Current progress will be lost)`;
-        const ok = await customConfirm(msg, {
+        const ok = (typeof gceoIsFreshSave === 'function' && gceoIsFreshSave()) ? true : await customConfirm(msg, {
           title: '☁️ ' + (currentLang === 'es' ? 'PARTIDA EXISTENTE' : 'EXISTING SAVE'),
           okText: currentLang === 'es' ? 'CARGAR' : 'LOAD',
           cancelText: currentLang === 'es' ? 'CANCELAR' : 'CANCEL',
@@ -32630,5 +32632,154 @@ init();
 
 })();
 </script>
+<!-- ============ CONTINUAR LA PARTIDA EN CUALQUIER DISPOSITIVO ============ -->
+<!-- QR: qrcode-generator 1.4.4 (MIT, Kazuhiko Arase), copia local en vendor/qrcode. -->
+<script src="vendor/qrcode/qrcode.js"></script>
+<script>
+(function () {
+  'use strict';
+  var PLAY_URL = 'https://greedyceo.com/play/';
+  var WELCOME_KEY = 'gceo_welcome_done';
+  function isEs() { return typeof currentLang !== 'undefined' && currentLang === 'es'; }
+  function T(en, es) { return isEs() ? es : en; }
+  function plat() { return window.GREEDY_PLATFORM || ''; }
+  function isNative() { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+  // Portales (CrazyGames, Poki): tienen su propia cuenta y no se puede nombrar otro sitio. Ahí no se ofrece nada de esto.
+  function onPortal() { var p = plat(); return p === 'crazygames' || p === 'poki'; }
+  function minor() { try { return typeof isSocialBlockedByAge === 'function' && isSocialBlockedByAge(); } catch (e) { return true; } }
+  function googleAvailable() { return (isNative() || plat() === 'web' || !plat()) && !minor(); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  // Partida recién empezada: cargar otra partida no pierde nada, así que no se pregunta.
+  window.gceoIsFreshSave = function () {
+    try {
+      if (typeof state === 'undefined' || !state) return true;
+      return (Number(state.playTime) || 0) < 180 && !(Number(state.resets) > 0) &&
+        !(Number(state.ascensions) > 0) && (Number(state.totalEarned) || 0) < 5000;
+    } catch (e) { return false; }
+  };
+
+  // Enlace del QR: greedyceo.com/play/#restore=ID.clave → carga esa partida y borra el código de la barra.
+  var pendingCode = null;
+  try {
+    var m = /[#&]restore=([A-Za-z0-9_.\-]+)/.exec(location.hash || '');
+    if (m) {
+      pendingCode = m[1];
+      if (window.history && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+    }
+  } catch (e) {}
+
+  function anyModalOpen() { return !!document.querySelector('.modal-bg.show'); }
+
+  // ---------- Bienvenida: "¿ya juegas en otro dispositivo?" ----------
+  function showWelcome() {
+    var old = document.getElementById('welcomeBackModal');
+    if (old) old.remove();
+    var bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.id = 'welcomeBackModal';
+    bg.innerHTML =
+      '<div class="modal" style="max-width:360px">' +
+      '<div class="modal-title" style="text-align:center">' + T('▓ WELCOME, CEO ▓', '▓ BIENVENIDO, CEO ▓') + '</div>' +
+      '<div style="text-align:center;font-size:12px;opacity:0.85;margin-bottom:14px;line-height:1.5">' +
+      T('Already playing on another device? Continue the same empire here.', '¿Ya juegas en otro dispositivo? Sigue con el mismo imperio aquí.') + '</div>' +
+      (googleAvailable() ? '<button class="modal-btn" id="wbGoogle" style="width:100%;margin:0 0 8px 0">' + T('🔗 CONTINUE WITH GOOGLE', '🔗 CONTINUAR CON GOOGLE') + '</button>' : '') +
+      '<button class="modal-btn" id="wbCode" style="width:100%;margin:0 0 6px 0">' + T('🔑 I HAVE A CODE', '🔑 TENGO UN CÓDIGO') + '</button>' +
+      '<div style="font-size:9px;opacity:0.6;text-align:center;margin:0 0 12px;line-height:1.5">' +
+      T('On your other device: Settings → Play on another device (QR).', 'En tu otro dispositivo: Ajustes → Jugar en otro dispositivo (QR).') + '</div>' +
+      '<button class="modal-btn" id="wbNew" style="width:100%;margin:0">' + T('▶ START A NEW EMPIRE', '▶ EMPEZAR UN IMPERIO NUEVO') + '</button>' +
+      '</div>';
+    document.body.appendChild(bg);
+    lsSet(WELCOME_KEY, '1'); // se ofrece una sola vez; después sigue disponible en Ajustes
+    var close = function () { if (typeof closeModal === 'function') closeModal('welcomeBackModal'); else bg.classList.remove('show'); };
+    var g = document.getElementById('wbGoogle');
+    if (g) g.onclick = function () { close(); if (typeof linkGoogleAccount === 'function') linkGoogleAccount(); };
+    document.getElementById('wbCode').onclick = function () {
+      close();
+      var code = window.prompt(T('Paste the code from your other device (Settings → Backup Code):', 'Pega el código de tu otro dispositivo (Ajustes → Código de respaldo):'));
+      if (code && typeof restoreSaveFromBackupCode === 'function') restoreSaveFromBackupCode(code);
+    };
+    document.getElementById('wbNew').onclick = close;
+    if (typeof openModal === 'function') openModal('welcomeBackModal'); else bg.classList.add('show');
+  }
+
+  // ---------- QR: "jugar en otro dispositivo" (Ajustes) ----------
+  function showQr() {
+    var code = null;
+    try { code = window.greedyOwnership && typeof playerId !== 'undefined' ? window.greedyOwnership.backupCode(playerId) : null; } catch (e) {}
+    if (!code || code.indexOf('.') < 0 || typeof qrcode !== 'function') {
+      if (typeof toast === 'function') toast(T('Your code is not ready yet. Try again in a few seconds.', 'Tu código aún no está listo. Intenta en unos segundos.'), 'warn');
+      return;
+    }
+    var url = PLAY_URL + '#restore=' + code;
+    var svg = '';
+    try { var qr = qrcode(0, 'M'); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) {}
+    var old = document.getElementById('qrTransferModal');
+    if (old) old.remove();
+    var bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.id = 'qrTransferModal';
+    bg.innerHTML =
+      '<div class="modal" style="max-width:340px">' +
+      '<div class="modal-title" style="text-align:center">' + T('▓ PLAY ON ANOTHER DEVICE ▓', '▓ JUGAR EN OTRO DISPOSITIVO ▓') + '</div>' +
+      '<div style="background:#fff;padding:8px;margin:0 auto 10px;width:220px;height:220px">' + svg + '</div>' +
+      '<div style="text-align:center;font-size:11px;opacity:0.85;line-height:1.5;margin-bottom:8px">' +
+      T('Scan it with your phone camera: it opens greedyceo.com with this same save.<br>On a computer, open greedyceo.com/play and choose “I have a code”.',
+        'Escanéalo con la cámara del teléfono: abre greedyceo.com con esta misma partida.<br>En una computadora, abre greedyceo.com/play y elige “Tengo un código”.') + '</div>' +
+      '<div style="text-align:center;font-size:9px;color:var(--red-soft);opacity:0.9;margin-bottom:10px">' +
+      T('⚠ Don\'t share this QR: it gives access to your save.', '⚠ No compartas este QR: da acceso a tu partida.') + '</div>' +
+      '<button class="modal-btn" id="qrCopyLink" style="width:100%;margin:0 0 6px 0">' + T('📋 COPY LINK', '📋 COPIAR ENLACE') + '</button>' +
+      '<button class="modal-btn" id="qrClose" style="width:100%;margin:0">' + T('CLOSE', 'CERRAR') + '</button>' +
+      '</div>';
+    document.body.appendChild(bg);
+    var svgEl = bg.querySelector('svg');
+    if (svgEl) { svgEl.setAttribute('width', '100%'); svgEl.setAttribute('height', '100%'); }
+    document.getElementById('qrCopyLink').onclick = function () {
+      var done = function () { if (typeof toast === 'function') toast('📋 ' + T('Link copied', 'Enlace copiado'), 'success'); };
+      try { navigator.clipboard.writeText(url).then(done, function () { window.prompt('', url); }); } catch (e) { window.prompt('', url); }
+    };
+    document.getElementById('qrClose').onclick = function () { if (typeof closeModal === 'function') closeModal('qrTransferModal'); };
+    if (typeof openModal === 'function') openModal('qrTransferModal'); else bg.classList.add('show');
+  }
+  function addQrButton() {
+    if (onPortal() || document.getElementById('qrTransferBtn')) return;
+    var paste = document.getElementById('pasteBackupCodeBtn');
+    if (!paste || !paste.parentNode) return;
+    var b = document.createElement('button');
+    b.className = 'modal-btn';
+    b.id = 'qrTransferBtn';
+    b.style.cssText = 'margin:6px 0 0 0;font-size:11px';
+    b.onclick = showQr;
+    paste.parentNode.insertBefore(b, paste.nextSibling);
+    var label = function () { b.textContent = T('📱 PLAY ON ANOTHER DEVICE (QR)', '📱 JUGAR EN OTRO DISPOSITIVO (QR)'); };
+    label();
+    var sb = document.getElementById('settingsBtn');
+    if (sb) sb.addEventListener('click', function () { setTimeout(label, 60); });
+  }
+
+  // ---------- Arranque: espera la edad, Firebase y que no haya otra ventana abierta ----------
+  var started = Date.now();
+  var timer = setInterval(function () {
+    try {
+      if (Date.now() - started > 90000) { clearInterval(timer); return; }
+      if (typeof state === 'undefined' || !state || !state.ageGateDone) return;
+      if (!window.firebaseReady || anyModalOpen()) return;
+      clearInterval(timer);
+      if (pendingCode) {
+        lsSet(WELCOME_KEY, '1');
+        if (typeof restoreSaveFromBackupCode === 'function') restoreSaveFromBackupCode(pendingCode);
+        return;
+      }
+      if (onPortal() || lsGet(WELCOME_KEY) === '1') return;
+      if (typeof isGoogleLinked === 'function' && isGoogleLinked()) { lsSet(WELCOME_KEY, '1'); return; }
+      if (!window.gceoIsFreshSave()) { lsSet(WELCOME_KEY, '1'); return; } // ya tenía partida aquí
+      showWelcome();
+    } catch (e) { clearInterval(timer); }
+  }, 1000);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addQrButton); else addQrButton();
+})();
+</script>
+
 </body>
 </html>
