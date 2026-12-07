@@ -12,6 +12,10 @@
   'use strict';
 
   const NAME = window.GREEDY_PLATFORM || 'web';
+  // Compras con Stripe en la web propia e itch.io (servidor: functions/index.js). Apagado hasta publicar el servidor.
+  const STRIPE_WEB_ENABLED = true;
+  const STRIPE_CHECKOUT_URL = 'https://us-central1-greedy-ceo.cloudfunctions.net/createCheckout';
+  const STRIPE_ON = NAME === 'web' && STRIPE_WEB_ENABLED;
   // Clase por plataforma (ej. gc-p-web): el login con Google solo se muestra en la web propia e itch.io.
   try { document.documentElement.classList.add('gc-p-' + NAME); } catch (e) {}
   const MIDGAME_MIN_INTERVAL_MS = 3 * 60 * 1000; // CrazyGames usa 3 min; Poki tiene su propio límite
@@ -498,7 +502,7 @@
   const GreedyPlatform = {
     name: NAME,
     adsEnabled: NAME === 'crazygames' || NAME === 'poki',
-    purchasesEnabled: false, // IAP: Poki no permite; CrazyGames solo con Xsolla (pendiente)
+    purchasesEnabled: STRIPE_ON, // web propia/itch: Stripe. Poki no permite; CrazyGames solo con Xsolla (pendiente)
     cachedUsername: null,
     ready: null,
 
@@ -1131,6 +1135,105 @@
     });
     // 1) Sin compras con dinero real. Nunca regalar la compra (antes salía un confirm "[DEMO]").
     //    Con anuncios: los cosméticos se desbloquean viendo anuncios. Sin anuncios (web): tienda oculta.
+    if (STRIPE_ON) {
+      document.documentElement.classList.add('web-stripe');
+      // Precio de la web = precio completo (el -50% de la primera compra es de Google Play).
+      wrapGlobal('hasFirstTimeBonus', () => function () { return false; });
+      wrapGlobal('markFirstPurchase', () => function () {});
+      wrapGlobal('priceLabel', () => function (productId, usd) {
+        const price = catalogPrice(String(productId || ''));
+        return '$' + Number(price !== null ? price : (usd || 0)).toFixed(2);
+      });
+      let checkoutPendingUntil = 0;
+      wrapGlobal('mockPurchaseConfirm', () => async function (name, price, productId) {
+        productId = String(productId || '');
+        if (productId === 'ceo_pass') {
+          safe(() => toast(es() ? 'El CEO PASS está disponible en la app de Android' : 'CEO PASS is available in the Android app', 'warn'));
+          return false;
+        }
+        if (typeof isSocialBlockedByAge === 'function' && isSocialBlockedByAge()) {
+          safe(() => toast(es() ? 'Las compras no están disponibles en tu cuenta' : 'Purchases are not available on your account', 'warn'));
+          return false;
+        }
+        const user = window.firebaseAuth && window.firebaseAuth.currentUser;
+        const pid = (typeof playerId !== 'undefined' && playerId) ? playerId : null;
+        if (!user || !pid) {
+          safe(() => toast(es() ? '📡 Sin conexión con el servidor, intenta en un momento' : '📡 No connection to the server, try again in a moment', 'warn'));
+          return false;
+        }
+        safe(() => toast(es() ? '🔒 Preparando el pago seguro…' : '🔒 Preparing secure checkout…'));
+        let data = null, status = 0;
+        try {
+          if (window.greedyOwnership && window.greedyOwnership.ensure) await window.greedyOwnership.ensure();
+          const token = await user.getIdToken();
+          const r = await fetch(STRIPE_CHECKOUT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ productId, playerId: pid, lang: es() ? 'es' : 'en' }),
+          });
+          status = r.status;
+          data = await r.json().catch(() => null);
+        } catch (e) { status = 0; }
+        if (status === 409) {
+          safe(() => toast(es() ? '✅ Ya lo tienes: sincronizando tus compras…' : '✅ You already own it: syncing your purchases…', 'success'));
+          syncWebPurchases();
+          return false;
+        }
+        if (!data || !data.url) {
+          safe(() => toast(es() ? '❌ No se pudo abrir el pago, intenta de nuevo' : "❌ Couldn't open checkout, please try again", 'danger'));
+          return false;
+        }
+        const label = '$' + Number(catalogPrice(productId) || price || 0).toFixed(2);
+        const ok = await customConfirm(es()
+          ? name + ' — ' + label + ' + impuestos\n\nSe abre el pago seguro de Stripe en una pestaña nueva. Al terminar, vuelve aquí: el artículo aparece solo.'
+          : name + ' — ' + label + ' + tax\n\nStripe secure checkout opens in a new tab. When you finish, come back here: the item appears automatically.', {
+          title: '💳 ' + (es() ? 'PAGO SEGURO' : 'SECURE CHECKOUT'),
+          okText: es() ? 'PAGAR' : 'PAY',
+          cancelText: es() ? 'CANCELAR' : 'CANCEL',
+        });
+        if (!ok) return false;
+        const w = window.open(data.url, '_blank', 'noopener');
+        if (!w) { try { window.location.href = data.url; } catch (e) {} }
+        checkoutPendingUntil = Date.now() + 20 * 60 * 1000;
+        return false; // el artículo lo entrega syncWebPurchases cuando Stripe confirma el pago
+      });
+      // Compras confirmadas por el servidor (purchases/{playerId}/items) → entregar las que falten aquí.
+      let syncing = false;
+      async function syncWebPurchases() {
+        if (syncing) return;
+        syncing = true;
+        try {
+          const fns = window.firebaseFns;
+          const pid = (typeof playerId !== 'undefined' && playerId) ? playerId : null;
+          if (!fns || !window.firebaseDB || !pid || typeof state === 'undefined' || !state) return;
+          if (window.greedyOwnership && window.greedyOwnership.ensure) await window.greedyOwnership.ensure();
+          const snap = await fns.getDocs(fns.collection(window.firebaseDB, 'purchases', pid, 'items'));
+          if (!state.webPurchases || typeof state.webPurchases !== 'object') state.webPurchases = {};
+          let n = 0;
+          snap.forEach((d) => {
+            const prod = d.data() && d.data().productId;
+            if (!prod || state.webPurchases[d.id]) return;
+            try { grantProduct(prod); } catch (e) { console.warn('[stripe] grant', prod, e); return; }
+            state.webPurchases[d.id] = prod;
+            n++;
+          });
+          if (n) {
+            checkoutPendingUntil = 0;
+            safe(() => toast(es() ? '🎉 ¡Compra recibida! Gracias, CEO' : '🎉 Purchase received! Thank you, CEO', 'success'));
+            safe(() => save());
+            safe(() => { if (typeof scheduleCloudSave === 'function') scheduleCloudSave(); });
+            safe(() => { if (typeof render === 'function') render(); });
+          }
+        } catch (e) {
+          console.warn('[stripe] sync', e && (e.code || e.message));
+        } finally { syncing = false; }
+      }
+      window.greedySyncWebPurchases = syncWebPurchases;
+      setTimeout(syncWebPurchases, 12000);
+      setInterval(() => { if (Date.now() < checkoutPendingUntil) syncWebPurchases(); }, 8000);
+      window.addEventListener('focus', () => { if (Date.now() < checkoutPendingUntil) syncWebPurchases(); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() < checkoutPendingUntil) syncWebPurchases(); });
+    }
     if (!GreedyPlatform.purchasesEnabled) {
       // Precios en $ fuera del market (ej. skins premium en el modal de Skins): en anuncios, o nada.
       wrapGlobal('priceLabel', () => function (productId) {
