@@ -7198,7 +7198,7 @@ const TRANSLATIONS = {
     ascendKeepList: '• <b>Golden Shares 👑</b> (current + new)<br>• Skins, frames, themes<br>• Achievements, premium items<br>• Friends, Mega-Corp<br>• Eternal multiplier compounds',
     ascendNotReady: 'Need 1000+ total shares earned to ascend',
     ascendDone: '✨ Ascended! +{n} 👑 (x{mult} eternal)',
-    settingsTitle: '▓ STATS ▓',
+    settingsTitle: '▓ SETTINGS ▓',
     statTotal: '💵 Total earned',
     statTaps: '👆 Total taps',
     statTime: '⏱️ Time played',
@@ -8103,7 +8103,7 @@ const TRANSLATIONS = {
     ascendKeepList: '• <b>Acciones Doradas 👑</b> (actuales + nuevas)<br>• Skins, marcos, temas<br>• Logros, items premium<br>• Amigos, Mega-Corp<br>• El multiplicador eterno se acumula',
     ascendNotReady: 'Necesitas haber ganado 1000+ acciones para ascender',
     ascendDone: '✨ ¡Ascendiste! +{n} 👑 (x{mult} eterno)',
-    settingsTitle: '▓ ESTADÍSTICAS ▓',
+    settingsTitle: '▓ AJUSTES ▓',
     statTotal: '💵 Total ganado',
     statTaps: '👆 Taps totales',
     statTime: '⏱️ Tiempo jugado',
@@ -17000,7 +17000,7 @@ function renderAccountStatus() {
     statusBox.innerHTML = '✅ ' + (currentLang === 'es' ? 'Vinculada a' : 'Linked to') +
       '<br><span style="color:var(--gold-br);font-size:12px">' + escapeHtml(linkedGoogleEmail) + '</span>';
     btn.style.display = 'block';
-    btn.textContent = currentLang === 'es' ? '🔓 DESVINCULAR' : '🔓 UNLINK';
+    btn.textContent = currentLang === 'es' ? '🔓 CERRAR SESIÓN / CAMBIAR CUENTA' : '🔓 SIGN OUT / SWITCH ACCOUNT';
     btn.classList.add('danger');
     btn.onclick = unlinkGoogleAccount;
   } else if (isSocialBlockedByAge()) {
@@ -17015,7 +17015,7 @@ function renderAccountStatus() {
       ? 'No vinculada<br><span style="font-size:10px;opacity:0.6">Si reinstalas, perderás tu progreso</span>'
       : 'Not linked<br><span style="font-size:10px;opacity:0.6">If you reinstall, you\'ll lose your progress</span>');
     btn.style.display = 'block';
-    btn.textContent = currentLang === 'es' ? '🔗 VINCULAR CUENTA GOOGLE' : '🔗 LINK GOOGLE ACCOUNT';
+    btn.textContent = currentLang === 'es' ? '🔑 INICIAR SESIÓN CON GOOGLE' : '🔑 SIGN IN WITH GOOGLE';
     btn.classList.remove('danger');
     btn.onclick = linkGoogleAccount;
   }
@@ -32662,6 +32662,8 @@ init();
 
   // Enlace del QR: greedyceo.com/play/#restore=ID.clave → carga esa partida y borra el código de la barra.
   var pendingCode = null;
+  var pendingSignin = false;
+  try { if (/^#signin$/.test(location.hash || '')) { pendingSignin = true; if (window.history && history.replaceState) history.replaceState(null, '', location.pathname + location.search); } } catch (e) {}
   try {
     var m = /[#&]restore=([A-Za-z0-9_.\-]+)/.exec(location.hash || '');
     if (m) {
@@ -32782,6 +32784,7 @@ init();
         });
         return;
       }
+      if (pendingSignin && !onPortal() && !(typeof isGoogleLinked === 'function' && isGoogleLinked())) { showWelcome(); return; }
       if (onPortal() || lsGet(WELCOME_KEY) === '1') return;
       if (typeof isGoogleLinked === 'function' && isGoogleLinked()) { lsSet(WELCOME_KEY, '1'); return; }
       if (!window.gceoIsFreshSave()) { lsSet(WELCOME_KEY, '1'); return; } // ya tenía partida aquí
@@ -32792,5 +32795,50 @@ init();
 })();
 </script>
 
+
+<script>
+(function gceoSimplifySettings() {
+  'use strict';
+  function T(en, es) { return (typeof currentLang !== 'undefined' && currentLang === 'es') ? es : en; }
+  function run() {
+    try {
+      var linkBtn = document.getElementById('linkGoogleBtn');
+      var cloudBtn = document.getElementById('manualCloudRestore');
+      var copyBtn = document.getElementById('copyBackupCodeBtn');
+      var acc = linkBtn && linkBtn.closest('.modal-section');
+      var cloud = cloudBtn && cloudBtn.closest('.modal-section');
+      var bk = copyBtn && copyBtn.closest('.modal-section');
+      if (!acc || !cloud || !bk || document.getElementById('moreSaveOptions')) return;
+      // Cuenta arriba, justo donde estaba "restaurar de la nube"
+      cloud.parentNode.insertBefore(acc, cloud);
+      // QR junto al botón de Google
+      var qr = document.getElementById('qrTransferBtn');
+      var nick = document.getElementById('changeNickBtn');
+      if (qr) acc.insertBefore(qr, nick || null);
+      // El resto, plegado
+      var det = document.createElement('details');
+      det.id = 'moreSaveOptions';
+      det.className = 'modal-section';
+      det.innerHTML = '<summary id="moreSaveOptionsLabel" style="cursor:pointer;font-size:11px;opacity:0.8;text-align:center;list-style:none;padding:4px 0"></summary>';
+      acc.parentNode.insertBefore(det, acc.nextSibling);
+      det.appendChild(cloud);
+      det.appendChild(bk);
+      cloud.style.marginTop = '8px';
+      var label = function () {
+        var l = document.getElementById('moreSaveOptionsLabel');
+        if (l) l.textContent = (det.open ? '▾ ' : '▸ ') + T('More save options (cloud restore, backup code)', 'Más opciones de partida (restaurar de la nube, código de respaldo)');
+        var q = document.getElementById('qrTransferBtn');
+        if (q && q.parentNode !== acc) acc.insertBefore(q, document.getElementById('changeNickBtn') || null);
+      };
+      det.addEventListener('toggle', label);
+      label();
+      var sb = document.getElementById('settingsBtn');
+      if (sb) sb.addEventListener('click', function () { setTimeout(label, 80); });
+    } catch (e) { console.warn('[settings] simplify', e); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(run, 50); });
+  else setTimeout(run, 50);
+})();
+</script>
 </body>
 </html>
