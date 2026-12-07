@@ -1331,6 +1331,34 @@
       }), 1500);
     }
 
+    // 3f) Web propia e itch.io: botón "Apoya el juego" en Ajustes (donación por itch.io, lo que quieras).
+    //     Solo aquí: en Android lo prohíbe Google Play y en los portales no se puede enlazar afuera.
+    if (NAME === 'web') {
+      const addSupport = () => safe(() => {
+        if (document.getElementById('supportGameBtn')) return;
+        const anchor = document.getElementById('pasteBackupCodeBtn');
+        const section = anchor && anchor.closest('.modal-section');
+        if (!section || !section.parentNode) return;
+        const box = document.createElement('div');
+        box.className = 'modal-section';
+        box.innerHTML = '<button class="modal-btn" id="supportGameBtn" style="margin:0;font-size:11px"></button>' +
+          '<div id="supportGameHint" style="font-size:9px;opacity:0.6;text-align:center;margin-top:4px;line-height:1.4"></div>';
+        section.parentNode.insertBefore(box, section.nextSibling);
+        const btn = box.querySelector('#supportGameBtn');
+        const hint = box.querySelector('#supportGameHint');
+        const label = () => {
+          btn.textContent = es() ? '☕ APOYA EL JUEGO' : '☕ SUPPORT THE GAME';
+          hint.textContent = es() ? 'Greedy CEO es gratis y lo hace una sola persona. Cualquier aporte ayuda a que siga creciendo.'
+            : 'Greedy CEO is free and made by one person. Any tip helps keep it growing.';
+        };
+        label();
+        btn.onclick = () => window.open('https://vellmark-studios.itch.io/greedy-ceo/donate', '_blank', 'noopener');
+        const sb = document.getElementById('settingsBtn');
+        if (sb) sb.addEventListener('click', () => setTimeout(label, 60));
+      });
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addSupport); else addSupport();
+    }
+
     wrapGlobal('showNickModal', (orig) => function (suggestion, isChange, onDone) {
       if (!isChange && GreedyPlatform.cachedUsername) {
         suggestion = sanitizeNick(GreedyPlatform.cachedUsername) || suggestion;
