@@ -32768,7 +32768,18 @@ init();
       clearInterval(timer);
       if (pendingCode) {
         lsSet(WELCOME_KEY, '1');
-        if (typeof restoreSaveFromBackupCode === 'function') restoreSaveFromBackupCode(pendingCode);
+        // Código que llegó por enlace: SIEMPRE confirmar (alguien podría mandar un enlace con SU partida).
+        var code = pendingCode, pid = String(code).split('.')[0];
+        var fromLinkConfirm = typeof customConfirm === 'function' ? customConfirm(T(
+          'Load the save from your other device?\n\n' + pid + '\n\nOnly accept if YOU opened this link from your own device.',
+          '¿Cargar la partida de tu otro dispositivo?\n\n' + pid + '\n\nAcepta solo si TÚ abriste este enlace desde tu propio dispositivo.'), {
+          title: '📱 ' + T('CONTINUE YOUR SAVE', 'CONTINUAR TU PARTIDA'),
+          okText: T('LOAD MY SAVE', 'CARGAR MI PARTIDA'),
+          cancelText: T('CANCEL', 'CANCELAR'),
+        }) : Promise.resolve(window.confirm(pid));
+        Promise.resolve(fromLinkConfirm).then(function (yes) {
+          if (yes && typeof restoreSaveFromBackupCode === 'function') restoreSaveFromBackupCode(code);
+        });
         return;
       }
       if (onPortal() || lsGet(WELCOME_KEY) === '1') return;
