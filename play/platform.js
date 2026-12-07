@@ -1462,6 +1462,49 @@
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addSupport); else addSupport();
     }
 
+    // 3g) Dentro de un iframe (itch.io) el login con ventana de Firebase falla: el navegador bloquea el
+    //     almacenamiento de terceros y el resultado no vuelve. Se abre greedyceo.com/link-google.html (primer nivel),
+    //     que devuelve solo la credencial de Google a esta ventana; aquí se entra a Firebase con ella.
+    if (NAME === 'web' && window.top !== window) {
+      wrapGlobal('signInWithGoogleMock', (orig) => async function () {
+        if (window._gceoPresetGoogleCred) return orig.apply(this, arguments);
+        const fns = window.firebaseAuthFns;
+        if (!fns || !window.firebaseAuth) return orig.apply(this, arguments);
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        const st = Array.from(bytes, (b) => (b % 36).toString(36)).join('') + Date.now().toString(36);
+        const url = 'https://greedyceo.com/link-google.html?origin=' + encodeURIComponent(location.origin) +
+          '&state=' + st + '&lang=' + (es() ? 'es' : 'en');
+        const w = window.open(url, 'gceo_google_link', 'width=460,height=620');
+        if (!w) {
+          safe(() => toast(es() ? 'Permite las ventanas emergentes para vincular Google' : 'Allow pop-ups to link Google', 'warn'));
+          return null;
+        }
+        const idToken = await new Promise((resolve) => {
+          let finished = false;
+          const end = (v) => { if (finished) return; finished = true; window.removeEventListener('message', onMsg); clearInterval(poll); clearTimeout(tmo); resolve(v); };
+          const onMsg = (ev) => {
+            if (ev.origin !== 'https://greedyceo.com' && ev.origin !== 'https://www.greedyceo.com') return;
+            const d = ev.data || {};
+            if (d.type !== 'gceo-google-credential' || d.state !== st || typeof d.idToken !== 'string') return;
+            end(d.idToken);
+          };
+          window.addEventListener('message', onMsg);
+          // Ventana cerrada sin terminar: cancelado (se da un margen por si el mensaje llega justo al cerrar).
+          const poll = setInterval(() => { try { if (w.closed) setTimeout(() => end(null), 1500); } catch (e) {} }, 700);
+          const tmo = setTimeout(() => end(null), 5 * 60 * 1000);
+        });
+        if (!idToken) return null;
+        try {
+          const res = await fns.signInWithCredential(window.firebaseAuth, fns.GoogleAuthProvider.credential(idToken));
+          return { email: res.user.email, uid: res.user.uid, displayName: res.user.displayName };
+        } catch (e) {
+          console.warn('[googleLink] credential', e && (e.code || e.message));
+          return null;
+        }
+      });
+    }
+
     wrapGlobal('showNickModal', (orig) => function (suggestion, isChange, onDone) {
       if (!isChange && GreedyPlatform.cachedUsername) {
         suggestion = sanitizeNick(GreedyPlatform.cachedUsername) || suggestion;
