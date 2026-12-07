@@ -62,7 +62,9 @@
   s.src = 'https://accounts.google.com/gsi/client';
   s.async = true;
   s.onload = function () {
-    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: done, auto_select: false, ux_mode: 'popup' });
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: done, auto_select: true, use_fedcm_for_prompt: true, ux_mode: 'popup' });
+    // Entra solo con la cuenta de Google que ya usó antes (auto_select); el botón queda para elegir otra o la primera vez.
+    google.accounts.id.prompt();
     google.accounts.id.renderButton(document.getElementById('gbtn'), { theme: 'filled_blue', size: 'large', text: 'continue_with', shape: 'pill', locale: es ? 'es' : 'en' });
   };
   s.onerror = function () { err(T('Could not load Google sign-in. Check your connection.', 'No cargó el inicio de sesión de Google. Revisa tu conexión.')); };
