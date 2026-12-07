@@ -40,7 +40,7 @@
   var T = function (en, s) { return es ? s : en; };
   document.documentElement.lang = es ? 'es' : 'en';
   document.getElementById('title').textContent = T('Link your Google account', 'Vincula tu cuenta de Google');
-  document.getElementById('text').textContent = T('Keep the same Greedy CEO save on itch.io, greedyceo.com and Android.', 'Ten la misma partida de Greedy CEO en itch.io, greedyceo.com y Android.');
+  document.getElementById('text').textContent = T('The game Greedy CEO (by Vellmark Studios) wants to link your Google account to keep the same save on itch.io, greedyceo.com and Android. Only continue if you opened this from Greedy CEO.', 'El juego Greedy CEO (de Vellmark Studios) quiere vincular tu cuenta de Google para tener la misma partida en itch.io, greedyceo.com y Android. Continúa solo si lo abriste desde Greedy CEO.');
   document.getElementById('small').textContent = T('We only use your Google account to find your save. We never post anything.', 'Solo usamos tu cuenta de Google para encontrar tu partida. Nunca publicamos nada.');
   var err = function (m) { document.getElementById('err').textContent = m; };
   if (ALLOWED.indexOf(origin) < 0 || !/^[a-z0-9]{16,64}$/.test(state) || !window.opener) {
@@ -62,9 +62,8 @@
   s.src = 'https://accounts.google.com/gsi/client';
   s.async = true;
   s.onload = function () {
-    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: done, auto_select: false, use_fedcm_for_prompt: true, ux_mode: 'popup' });
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: done, auto_select: false, ux_mode: 'popup' });
     google.accounts.id.renderButton(document.getElementById('gbtn'), { theme: 'filled_blue', size: 'large', text: 'continue_with', shape: 'pill', locale: es ? 'es' : 'en' });
-    google.accounts.id.prompt();
   };
   s.onerror = function () { err(T('Could not load Google sign-in. Check your connection.', 'No cargó el inicio de sesión de Google. Revisa tu conexión.')); };
   document.head.appendChild(s);
