@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>
+  // Ya jugó en este navegador (partida guardada o Google vinculado): directo al juego.
+  // Jugadores nuevos (y buscadores) ven esta página. Para verla igual: greedyceo.com/?home
+  try { if (!/[?&]home(?:=|&|$)/.test(location.search) && (localStorage.getItem('gceo_save_v1') || localStorage.getItem('gceo_google_uid'))) location.replace('play/' + location.hash); } catch (e) {}
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Greedy CEO — Pixel-art idle tycoon</title>
