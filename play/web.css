@@ -7,11 +7,15 @@
 .web-no-store #marketBtn,
 .web-ad-store #marketModal .online-tab[data-mtab="pass"],
 .web-ad-store #marketModal .online-tab[data-mtab="starter"],
-#linkGoogleBtn,
 #rateAppBtn,
-#emailFeedbackBtn,
-#accountStatusBox,
-[data-i18n="accountHint"] {
+#emailFeedbackBtn {
+  display: none !important;
+}
+/* Cuenta de Google: solo en la web propia e itch.io (gc-p-web), para llevar la misma partida a todos lados.
+   En CrazyGames (lo prohíbe) y Poki queda oculta. */
+html:not(.gc-p-web) #linkGoogleBtn,
+html:not(.gc-p-web) #accountStatusBox,
+html:not(.gc-p-web) [data-i18n="accountHint"] {
   display: none !important;
 }
 

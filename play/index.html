@@ -6438,7 +6438,7 @@
   import {
     getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult,
     signInWithPopup, signInWithCredential, signOut, onAuthStateChanged,
-    signInAnonymously, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence
+    signInAnonymously, browserPopupRedirectResolver, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence
   } from './vendor/firebase/firebase-auth.js';
 
   // Configuración de TU proyecto Firebase (Greedy CEO)
@@ -6770,7 +6770,9 @@
   window.firebaseAuthFns = {
     GoogleAuthProvider, googleProvider,
     signInWithRedirect, getRedirectResult,
-    signInWithPopup, signInWithCredential, signOut, onAuthStateChanged
+    // El Firebase empaquetado no trae el manejador de ventanas por defecto (daba auth/argument-error): se pasa aquí.
+    signInWithPopup: (a, p) => signInWithPopup(a, p, browserPopupRedirectResolver),
+    signInWithCredential, signOut, onAuthStateChanged
   };
   window.firebaseReady = true;
   // Reclamar/confirmar la partida apenas arranca (no bloquea el juego).

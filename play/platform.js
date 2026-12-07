@@ -12,6 +12,8 @@
   'use strict';
 
   const NAME = window.GREEDY_PLATFORM || 'web';
+  // Clase por plataforma (ej. gc-p-web): el login con Google solo se muestra en la web propia e itch.io.
+  try { document.documentElement.classList.add('gc-p-' + NAME); } catch (e) {}
   const MIDGAME_MIN_INTERVAL_MS = 3 * 60 * 1000; // CrazyGames usa 3 min; Poki tiene su propio límite
 
   // ---------- localStorage seguro (modo incógnito / storage bloqueado) ----------
@@ -1260,6 +1262,33 @@
     });
 
     // 4) Nick sugerido = usuario de CrazyGames (si está logueado).
+    // 3d) Web propia e itch.io: la cuenta de Google lleva la misma partida a todos lados (web, itch.io, Android).
+    if (NAME === 'web') {
+      wrapGlobal('renderAccountStatus', (orig) => function () {
+        const r = orig.apply(this, arguments);
+        safe(() => {
+          if (typeof isGoogleLinked === 'function' && !isGoogleLinked() && !isSocialBlockedByAge()) {
+            const box = document.getElementById('accountStatusBox');
+            if (box) box.innerHTML = '⚠️ ' + (es()
+              ? 'No vinculada<br><span style="font-size:10px;opacity:0.7">Vincula Google para tener la misma partida en greedyceo.com, itch.io y Android</span>'
+              : 'Not linked<br><span style="font-size:10px;opacity:0.7">Link Google to keep the same save on greedyceo.com, itch.io and Android</span>');
+          }
+        });
+        return r;
+      });
+      // Una sola vez, tras 10 min de juego sin vincular: aviso que abre Ajustes.
+      setInterval(() => safe(() => {
+        if (typeof state === 'undefined' || !state || Number(state.playTime) < 600) return;
+        if (localStorage.getItem('gc_link_nudge') === '1') return;
+        if (typeof isGoogleLinked !== 'function' || isGoogleLinked() || isSocialBlockedByAge()) return;
+        if (document.querySelector('.modal.show, .modal.open')) return;
+        localStorage.setItem('gc_link_nudge', '1');
+        toast(es()
+          ? '🔗 Guarda tu imperio en todos lados: Ajustes → Vincular cuenta Google'
+          : '🔗 Keep your empire everywhere: Settings → Link Google account', 'success');
+      }), 30000);
+    }
+
     wrapGlobal('showNickModal', (orig) => function (suggestion, isChange, onDone) {
       if (!isChange && GreedyPlatform.cachedUsername) {
         suggestion = sanitizeNick(GreedyPlatform.cachedUsername) || suggestion;
