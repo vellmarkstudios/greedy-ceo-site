@@ -430,7 +430,9 @@
   function layoutDesk() {
     const W = window.innerWidth, H = window.innerHeight;
     const root = document.documentElement;
-    const desk = W >= 760 && W / H >= 1.2;
+    // Celular acostado (pantalla táctil y poca altura): sigue con el diseño de celular, no el de PC.
+    const phoneLandscape = H < 500 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const desk = W >= 760 && W / H >= 1.2 && !phoneLandscape;
     root.classList.toggle('gc-desk', desk);
     deskZoom = desk ? Math.max(1, Math.min(W / 960, H / 540, 1.8)) : 1;
     root.style.setProperty('--gz', String(deskZoom));
@@ -468,13 +470,24 @@
 
   // Inicio limpio: al principio solo lo básico a la vista. Las funciones en línea y extras aparecen cuando
   // el jugador ya tiene 3 negocios (o ya avanzó antes): se veían 12 íconos y un botón rojo de golpe.
+  let onlineHidden = false, onlineShownOnce = false;
   function syncEarlyGame() {
     try {
       if (typeof state === 'undefined' || !state || !state.items) return;
       let kinds = 0;
       for (const it of state.items) if (it && it.owned > 0) kinds++;
       const early = kinds < 3 && !(Number(state.resets) > 0) && !(Number(state.ascensions) > 0) && !(Number(state.totalEarned) >= 20000);
-      document.documentElement.classList.toggle('gc-early', early);
+      const root = document.documentElement;
+      root.classList.toggle('gc-early', early);
+      // En la web propia e itch.io lo online (ranking, amigos, corps, espiar) se ve desde el inicio:
+      // es lo que distingue al juego. En los portales se muestra al avanzar, como antes.
+      const hideOnline = early && NAME !== 'web';
+      if (onlineHidden && !hideOnline && onlineShownOnce === false && typeof toast === 'function') {
+        toast(es() ? '🌍 ¡Modo online desbloqueado! Ranking, amigos, Mega-Corps y espionaje' : '🌍 Online unlocked! Leaderboard, friends, Mega-Corps and spying', 'success');
+      }
+      if (!hideOnline) onlineShownOnce = true;
+      onlineHidden = hideOnline;
+      root.classList.toggle('gc-early-online', hideOnline);
     } catch (e) {}
   }
   setInterval(syncEarlyGame, 1000);

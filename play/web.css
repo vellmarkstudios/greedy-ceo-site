@@ -83,15 +83,15 @@ input, textarea {
 
 /* ================= Portales: inicio limpio ================= */
 /* Al principio solo lo básico (ver syncEarlyGame en platform.js). */
-html.gc-early #onlineBtn,
-html.gc-early #socialBtn,
-html.gc-early #clanBtn,
+html.gc-early-online #onlineBtn,
+html.gc-early-online #socialBtn,
+html.gc-early-online #clanBtn,
+html.gc-early-online .spy-row,
 html.gc-early #notifBtn,
 html.gc-early #skinsBtn,
 html.gc-early #marketBtn,
 html.gc-early #prestigeBtn,
-html.gc-early #ascendBtn,
-html.gc-early .spy-row {
+html.gc-early #ascendBtn {
   display: none !important;
 }
 
