@@ -148,12 +148,3 @@ html.gc-desk #floors {
   scrollbar-width: thin;
   scrollbar-color: var(--gold-dk) transparent;
 }
-
-/* Web con Stripe: el CEO PASS (suscripción) solo en Android. */
-html.web-stripe #marketModal .online-tab[data-mtab="pass"],
-html.web-stripe .skin-action.premium-btn[data-tab="pass"] {
-  display: none !important;
-}
-html.web-stripe .skin-item.premium.locked:has(.premium-btn[data-tab="pass"]) {
-  display: none !important;
-}

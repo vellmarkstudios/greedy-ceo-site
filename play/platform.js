@@ -15,6 +15,7 @@
   // Compras con Stripe en la web propia e itch.io (servidor: functions/index.js). Apagado hasta publicar el servidor.
   const STRIPE_WEB_ENABLED = true;
   const STRIPE_CHECKOUT_URL = 'https://us-central1-greedy-ceo.cloudfunctions.net/createCheckout';
+  const STRIPE_PORTAL_URL = 'https://us-central1-greedy-ceo.cloudfunctions.net/billingPortal';
   const STRIPE_ON = NAME === 'web' && STRIPE_WEB_ENABLED;
   // Clase por plataforma (ej. gc-p-web): el login con Google solo se muestra en la web propia e itch.io.
   try { document.documentElement.classList.add('gc-p-' + NAME); } catch (e) {}
@@ -1147,10 +1148,6 @@
       let checkoutPendingUntil = 0;
       wrapGlobal('mockPurchaseConfirm', () => async function (name, price, productId) {
         productId = String(productId || '');
-        if (productId === 'ceo_pass') {
-          safe(() => toast(es() ? 'El CEO PASS está disponible en la app de Android' : 'CEO PASS is available in the Android app', 'warn'));
-          return false;
-        }
         if (typeof isSocialBlockedByAge === 'function' && isSocialBlockedByAge()) {
           safe(() => toast(es() ? 'Las compras no están disponibles en tu cuenta' : 'Purchases are not available on your account', 'warn'));
           return false;
@@ -1183,7 +1180,7 @@
           safe(() => toast(es() ? '❌ No se pudo abrir el pago, intenta de nuevo' : "❌ Couldn't open checkout, please try again", 'danger'));
           return false;
         }
-        const label = '$' + Number(catalogPrice(productId) || price || 0).toFixed(2);
+        const label = '$' + Number(catalogPrice(productId) || price || 0).toFixed(2) + (productId === 'ceo_pass' ? (es() ? '/mes' : '/month') : '');
         const ok = await customConfirm(es()
           ? name + ' — ' + label + ' + impuestos\n\nSe abre el pago seguro de Stripe en una pestaña nueva. Al terminar, vuelve aquí: el artículo aparece solo.'
           : name + ' — ' + label + ' + tax\n\nStripe secure checkout opens in a new tab. When you finish, come back here: the item appears automatically.', {
@@ -1213,10 +1210,23 @@
           snap.forEach((d) => {
             const prod = d.data() && d.data().productId;
             if (!prod || state.webPurchases[d.id]) return;
+            if (prod === 'ceo_pass') { state.webPurchases[d.id] = prod; return; } // lo maneja el estado del pase (abajo)
             try { grantProduct(prod); } catch (e) { console.warn('[stripe] grant', prod, e); return; }
             state.webPurchases[d.id] = prod;
             n++;
           });
+          // CEO PASS: mientras la suscripción esté al día, se extiende 7 días (igual que en Android).
+          try {
+            const ps = await fns.getDoc(fns.doc(window.firebaseDB, 'purchases', pid, 'pass', 'current'));
+            const pd = ps.exists() ? ps.data() : null;
+            webPass = pd;
+            if (pd && pd.active && Number(pd.currentPeriodEnd || 0) * 1000 > Date.now()) {
+              const was = typeof isCeoPassActive === 'function' && isCeoPassActive();
+              grantProduct('ceo_pass');
+              if (!was) n++;
+            }
+          } catch (e) { console.warn('[stripe] pass', e && (e.code || e.message)); }
+          safe(renderPassManage);
           if (n) {
             checkoutPendingUntil = 0;
             safe(() => toast(es() ? '🎉 ¡Compra recibida! Gracias, CEO' : '🎉 Purchase received! Thank you, CEO', 'success'));
@@ -1229,6 +1239,49 @@
         } finally { syncing = false; }
       }
       window.greedySyncWebPurchases = syncWebPurchases;
+      // Gestionar/cancelar el CEO PASS (portal de Stripe), en Ajustes → Cuenta.
+      let webPass = null;
+      function renderPassManage() {
+        const link = document.getElementById('linkGoogleBtn');
+        const sec = link && link.closest('.modal-section');
+        if (!sec) return;
+        let b = document.getElementById('managePassBtn');
+        const show = !!(webPass && webPass.customerId);
+        if (!show) { if (b) b.style.display = 'none'; return; }
+        if (!b) {
+          b = document.createElement('button');
+          b.className = 'modal-btn';
+          b.id = 'managePassBtn';
+          b.style.cssText = 'margin:6px 0 0 0;font-size:11px';
+          b.onclick = openPassPortal;
+          sec.appendChild(b);
+        }
+        b.style.display = '';
+        const end = Number(webPass.currentPeriodEnd || 0) * 1000;
+        const date = end ? new Date(end).toLocaleDateString(es() ? 'es' : 'en') : '';
+        b.textContent = (es() ? '👑 GESTIONAR CEO PASS' : '👑 MANAGE CEO PASS') +
+          (date ? (webPass.cancelAtPeriodEnd ? (es() ? ' (termina ' : ' (ends ') : (es() ? ' (renueva ' : ' (renews ')) + date + ')' : '');
+      }
+      async function openPassPortal() {
+        const user = window.firebaseAuth && window.firebaseAuth.currentUser;
+        const pid = (typeof playerId !== 'undefined' && playerId) ? playerId : null;
+        if (!user || !pid) return;
+        const w = window.open('', '_blank');
+        try {
+          const token = await user.getIdToken();
+          const r = await fetch(STRIPE_PORTAL_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ playerId: pid, lang: es() ? 'es' : 'en' }),
+          });
+          const d = await r.json().catch(() => null);
+          if (d && d.url) { if (w) w.location.href = d.url; else window.location.href = d.url; return; }
+        } catch (e) {}
+        if (w) w.close();
+        safe(() => toast(es() ? '❌ No se pudo abrir la gestión de la suscripción. Escríbenos a vellmarkstudios@gmail.com' : "❌ Couldn't open subscription management. Email us at vellmarkstudios@gmail.com", 'danger'));
+      }
+      { const sb = document.getElementById('settingsBtn'); if (sb) sb.addEventListener('click', () => setTimeout(() => safe(renderPassManage), 120)); }
+      setInterval(syncWebPurchases, 6 * 60 * 60 * 1000);
       setTimeout(syncWebPurchases, 12000);
       setInterval(() => { if (Date.now() < checkoutPendingUntil) syncWebPurchases(); }, 8000);
       window.addEventListener('focus', () => { if (Date.now() < checkoutPendingUntil) syncWebPurchases(); });
