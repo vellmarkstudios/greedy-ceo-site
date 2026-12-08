@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greedy CEO · Android beta</title>
+<meta name="description" content="Join the Greedy CEO Android beta: get the app on Google Play before everyone else.">
+<link rel="icon" href="favicon.ico">
+<style>
+  html, body { margin: 0; background: #0b1020; color: #f5f5f5; font: 16px/1.55 system-ui, "Segoe UI", sans-serif; }
+  .box { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+  .head { display: flex; gap: 14px; align-items: center; }
+  .head img { width: 64px; height: 64px; border-radius: 16px; }
+  h1 { font-size: 24px; margin: 0; color: #fcd34d; }
+  p { color: #cbd5e1; }
+  .step { background: #141b33; border: 1px solid #263257; border-radius: 14px; padding: 16px; margin: 14px 0; }
+  .step b { color: #fde68a; }
+  a.btn { display: inline-block; margin-top: 10px; padding: 11px 18px; border-radius: 10px; background: linear-gradient(180deg, #34d399, #16a34a); color: #052e16; font-weight: 700; text-decoration: none; }
+  a.btn.gold { background: linear-gradient(180deg, #fde047, #f59e0b); color: #3a2103; }
+  .small { font-size: 13px; opacity: .7; }
+  .lang { float: right; font-size: 13px; }
+  .lang a { color: #93c5fd; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="lang"><a href="#" id="toEs">Español</a> · <a href="#" id="toEn">English</a></div>
+  <div class="head"><img src="assets/img/icon-512.png" alt=""><h1 id="t">Be a Greedy CEO Android tester</h1></div>
+  <p id="intro">Get the Android app on Google Play before everyone else and help shape the game. Your save syncs with the web version if you sign in with Google.</p>
+
+  <div class="step"><b id="s1t">1. Join the tester group</b><br><span id="s1">Use the same Google account you use on your Android phone.</span><br>
+    <a class="btn gold" href="https://groups.google.com/g/greedy-ceo-testers" target="_blank" rel="noopener" id="s1b">Join the group</a></div>
+
+  <div class="step"><b id="s2t">2. Become a tester</b><br><span id="s2">Open this page and tap “Become a tester”.</span><br>
+    <a class="btn" href="https://play.google.com/apps/testing/com.vellmarkstudios.greedyceo" target="_blank" rel="noopener" id="s2b">Become a tester</a></div>
+
+  <div class="step"><b id="s3t">3. Install from Google Play</b><br><span id="s3">Install Greedy CEO and play a little every day. It really helps!</span><br>
+    <a class="btn" href="https://play.google.com/store/apps/details?id=com.vellmarkstudios.greedyceo" target="_blank" rel="noopener" id="s3b">Open Google Play</a></div>
+
+  <p class="small" id="fb">Ideas or bugs? Use Settings → Send feedback in the game, or write to vellmarkstudios@gmail.com.</p>
+  <p class="small" id="apk">No Google Play? <a href="https://github.com/vellmarkstudios/greedy-ceo-site/releases/latest/download/greedy-ceo.apk" style="color:#93c5fd">Download the APK</a> (it doesn't count as a tester install).</p>
+  <p><a href="play/" style="color:#93c5fd" id="back">← Back to the game</a></p>
+</div>
+<script>
+(function () {
+  var ES = { t: 'Sé tester de Greedy CEO en Android', intro: 'Ten la app de Android en Google Play antes que nadie y ayuda a mejorar el juego. Tu partida se sincroniza con la web si inicias sesión con Google.',
+    s1t: '1. Únete al grupo de testers', s1: 'Usa la misma cuenta de Google de tu teléfono Android.', s1b: 'Unirme al grupo',
+    s2t: '2. Hazte tester', s2: 'Abre esta página y toca “Convertirte en tester”.', s2b: 'Hacerme tester',
+    s3t: '3. Instala desde Google Play', s3: 'Instala Greedy CEO y juega un poco cada día. ¡Ayuda muchísimo!', s3b: 'Abrir Google Play',
+    fb: '¿Ideas o errores? En el juego: Ajustes → Enviar comentarios, o escribe a vellmarkstudios@gmail.com.', back: '← Volver al juego' };
+  var EN = {}; Object.keys(ES).forEach(function (k) { var el = document.getElementById(k); if (el) EN[k] = el.textContent; });
+  function apply(d, lang) { Object.keys(d).forEach(function (k) { var el = document.getElementById(k); if (el) el.textContent = d[k]; }); document.documentElement.lang = lang; try { localStorage.setItem('gceo_lang', lang); } catch (e) {} }
+  var saved = null; try { saved = localStorage.getItem('gceo_lang'); } catch (e) {}
+  if (saved === 'es' || /[?&]lang=es/.test(location.search)) apply(ES, 'es');
+  document.getElementById('toEs').onclick = function (e) { e.preventDefault(); apply(ES, 'es'); };
+  document.getElementById('toEn').onclick = function (e) { e.preventDefault(); apply(EN, 'en'); };
+})();
+</script>
+</body>
+</html>

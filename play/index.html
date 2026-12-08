@@ -18626,8 +18626,8 @@ async function consumeAttack(attackDocId) {
 // Versión actual de la aplicación. Incrementar manualmente con cada release.
 // v1.0 = 100 (primera release pública)
 // Formato: para v1.0.x usamos 100, 101...; para v1.1.x usamos 110, 111...
-const APP_VERSION = 159;
-const APP_VERSION_DISPLAY = '1.3.29'; // versión mostrada al usuario — mantener igual a versionName de build.gradle
+const APP_VERSION = 160;
+const APP_VERSION_DISPLAY = '1.3.30'; // versión mostrada al usuario — mantener igual a versionName de build.gradle
 
 // Cache local del config remoto. Se refresca al iniciar la app y cada hora.
 let remoteConfig = {
@@ -32837,6 +32837,86 @@ init();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(run, 50); });
   else setTimeout(run, 50);
+})();
+</script>
+
+<script>
+(function gceoFeedback() {
+  'use strict';
+  function T(en, es) { return (typeof currentLang !== 'undefined' && currentLang === 'es') ? es : en; }
+  function platformName() {
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return 'android';
+    var p = window.GREEDY_PLATFORM || 'web';
+    if (p === 'web' && /itch.zone$/.test(location.hostname)) return 'itch';
+    return p;
+  }
+  function openForm() {
+    var old = document.getElementById('feedbackModal');
+    if (old) old.remove();
+    var bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.id = 'feedbackModal';
+    bg.innerHTML = '<div class="modal" style="max-width:360px">' +
+      '<div class="modal-title" style="text-align:center">' + T('▓ SEND FEEDBACK ▓', '▓ ENVIAR COMENTARIOS ▓') + '</div>' +
+      '<div style="font-size:11px;opacity:0.8;text-align:center;margin-bottom:10px;line-height:1.5">' +
+      T('Ideas, bugs or anything you would change? The developer reads every message.', '¿Ideas, errores o algo que cambiarías? El desarrollador lee todos los mensajes.') + '</div>' +
+      '<textarea id="feedbackText" maxlength="1000" rows="6" style="width:100%;box-sizing:border-box;background:var(--bg-3);border:2px solid var(--green-dk);color:var(--text, #eee);font-size:13px;padding:8px;resize:vertical"></textarea>' +
+      '<div id="feedbackCount" style="font-size:9px;opacity:0.5;text-align:right;margin:2px 0 8px">0/1000</div>' +
+      '<button class="modal-btn" id="feedbackSend" style="width:100%;margin:0 0 6px 0">' + T('📨 SEND', '📨 ENVIAR') + '</button>' +
+      '<button class="modal-btn" id="feedbackCancel" style="width:100%;margin:0">' + T('CANCEL', 'CANCELAR') + '</button>' +
+      '</div>';
+    document.body.appendChild(bg);
+    var ta = document.getElementById('feedbackText');
+    ta.placeholder = T('Write here…', 'Escribe aquí…');
+    ta.addEventListener('input', function () { document.getElementById('feedbackCount').textContent = ta.value.length + '/1000'; });
+    var close = function () { if (typeof closeModal === 'function') closeModal('feedbackModal'); else bg.classList.remove('show'); };
+    document.getElementById('feedbackCancel').onclick = close;
+    document.getElementById('feedbackSend').onclick = async function () {
+      var text = String(ta.value || '').trim();
+      if (text.length < 3) { if (typeof toast === 'function') toast(T('Write a little more', 'Escribe un poco más'), 'warn'); return; }
+      var last = 0; try { last = Number(localStorage.getItem('gceo_feedback_at')) || 0; } catch (e) {}
+      if (Date.now() - last < 60000) { if (typeof toast === 'function') toast(T('Please wait a minute before sending again', 'Espera un minuto antes de enviar otro'), 'warn'); return; }
+      var fns = window.firebaseFns, auth = window.firebaseAuth;
+      if (!fns || !window.firebaseDB || !auth || !auth.currentUser) { if (typeof toast === 'function') toast(T('📡 No connection, try again later', '📡 Sin conexión, intenta más tarde'), 'danger'); return; }
+      this.disabled = true;
+      try {
+        await fns.addDoc(fns.collection(window.firebaseDB, 'feedback'), {
+          text: text.slice(0, 1000),
+          playerId: (typeof playerId !== 'undefined' && playerId) ? String(playerId) : null,
+          uid: auth.currentUser.uid,
+          platform: platformName(),
+          appVersion: typeof APP_VERSION_DISPLAY !== 'undefined' ? String(APP_VERSION_DISPLAY) : null,
+          lang: typeof currentLang !== 'undefined' ? currentLang : null,
+          createdAt: fns.serverTimestamp(),
+        });
+        try { localStorage.setItem('gceo_feedback_at', String(Date.now())); } catch (e) {}
+        close();
+        if (typeof toast === 'function') toast(T('🙏 Thanks! Your message was sent', '🙏 ¡Gracias! Tu mensaje fue enviado'), 'success');
+      } catch (e) {
+        this.disabled = false;
+        console.warn('[feedback]', e && (e.code || e.message));
+        if (typeof toast === 'function') toast(T('❌ Could not send, try again later', '❌ No se pudo enviar, intenta más tarde'), 'danger');
+      }
+    };
+    if (typeof openModal === 'function') openModal('feedbackModal'); else bg.classList.add('show');
+    setTimeout(function () { try { ta.focus(); } catch (e) {} }, 200);
+  }
+  function addButton() {
+    if (document.getElementById('feedbackBtn')) return;
+    var tut = document.getElementById('openTutorialBtn');
+    if (!tut || !tut.parentNode) return;
+    var b = document.createElement('button');
+    b.className = 'modal-btn';
+    b.id = 'feedbackBtn';
+    b.style.cssText = 'margin:0 0 8px 0;font-size:11px';
+    b.onclick = openForm;
+    tut.parentNode.insertBefore(b, tut);
+    var label = function () { b.textContent = T('💬 SEND FEEDBACK / IDEAS', '💬 ENVIAR COMENTARIOS / IDEAS'); };
+    label();
+    var sb = document.getElementById('settingsBtn');
+    if (sb) sb.addEventListener('click', function () { setTimeout(label, 60); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButton); else addButton();
 })();
 </script>
 </body>

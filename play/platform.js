@@ -1443,6 +1443,21 @@
           ? '🔗 Guarda tu imperio en todos lados: Ajustes → Vincular cuenta Google'
           : '🔗 Keep your empire everywhere: Settings → Link Google account', 'success');
       }), 30000);
+      // Una sola vez, tras 20 min de juego en un teléfono Android: invitación a ser tester de la app.
+      setInterval(() => safe(() => {
+        if (typeof state === 'undefined' || !state || Number(state.playTime) < 1200) return;
+        if (!/Android/i.test(navigator.userAgent || '')) return;
+        if (localStorage.getItem('gc_beta_invite') === '1') return;
+        if (document.querySelector('.modal-bg.show, .modal.show, .modal.open')) return;
+        localStorage.setItem('gc_beta_invite', '1');
+        customConfirm(es()
+          ? 'Greedy CEO tiene app de Android en Google Play (beta).\n\nÚnete como tester: la tienes antes que nadie y tu partida se sincroniza con Google.'
+          : 'Greedy CEO has an Android app on Google Play (beta).\n\nJoin as a tester: get it before everyone else, and your save syncs with Google.', {
+          title: '📲 ' + (es() ? 'SÉ TESTER DE ANDROID' : 'BE AN ANDROID TESTER'),
+          okText: es() ? 'QUIERO SER TESTER' : 'JOIN THE BETA',
+          cancelText: es() ? 'AHORA NO' : 'NOT NOW',
+        }).then(ok => { if (ok) window.open('https://greedyceo.com/beta.html' + (es() ? '?lang=es' : ''), '_blank', 'noopener'); });
+      }), 30000);
     }
 
     // 3e) greedyceo.com: Google en un toque (One Tap). Si el jugador ya vinculó Google en otro sitio
@@ -1504,7 +1519,7 @@
         const btn = box.querySelector('#supportGameBtn');
         const hint = box.querySelector('#supportGameHint');
         const label = () => {
-          box.querySelector('#installAppBtn').textContent = es() ? '📲 INSTALAR LA APP DE ANDROID' : '📲 GET THE ANDROID APP';
+          box.querySelector('#installAppBtn').textContent = es() ? '📲 APP DE ANDROID (SÉ TESTER)' : '📲 ANDROID APP (JOIN THE BETA)';
           btn.textContent = es() ? '☕ APOYA EL JUEGO' : '☕ SUPPORT THE GAME';
           hint.textContent = es() ? 'Greedy CEO es gratis y lo hace una sola persona. Cualquier aporte ayuda a que siga creciendo.'
             : 'Greedy CEO is free and made by one person. Any tip helps keep it growing.';
@@ -1513,7 +1528,7 @@
         btn.onclick = () => window.open('https://vellmark-studios.itch.io/greedy-ceo/donate', '_blank', 'noopener');
         // Instalar la app de Android (en greedyceo.com quien ya jugó entra directo al juego y no ve la portada).
         const inst = box.querySelector('#installAppBtn');
-        inst.onclick = () => window.open('https://greedyceo.com/?home#download', '_blank', 'noopener');
+        inst.onclick = () => window.open('https://greedyceo.com/beta.html' + (es() ? '?lang=es' : ''), '_blank', 'noopener');
         const sb = document.getElementById('settingsBtn');
         if (sb) sb.addEventListener('click', () => setTimeout(label, 60));
       });
